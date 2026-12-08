@@ -1,9 +1,12 @@
+const connectDatabase = require("./database")
 const express = require("express")
 const cors = require("cors")
 const path = require("path")
 const multer = require("multer")
 const Joi = require("joi")
 const fs = require("fs")
+const {randomUUID} = require("crypto")
+const Activity = require("./models/Activity")
 
 const app = express()
 
@@ -11,12 +14,21 @@ app.use(cors())
 app.use(express.json())
 app.use(express.static(path.join(__dirname, "public")))
 
+const imageDirectory = path.join(__dirname, "public/images")
+fs.mkdirSync(imageDirectory, {recursive: true})
+
+const imageTypes = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp"
+}
+
 const storage = multer.diskStorage({
     destination: (req, file, cb) =>{
-        cb(null, path.join(__dirname, "public/images"))
+        cb(null, imageDirectory)
     },
     filename: (req, file, cb) =>{
-        cb(null, Date.now() + "-" + path.basename(file.originalname))
+        cb(null, "upload-" + randomUUID() + imageTypes[file.mimetype])
     }
 })
 
@@ -26,16 +38,12 @@ const upload = multer({
         fileSize: 5 * 1024 * 1024
     },
     fileFilter: (req, file, cb) =>{
-        const allowedTypes = [
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-        ]
-
-        if(allowedTypes.includes(file.mimetype)){
+        if(Object.hasOwn(imageTypes, file.mimetype)){
             cb(null, true)
         } else {
-            cb(new Error("Please choose a JPG, PNG, or WebP image."))
+            const error = new Error("Please choose a JPG, PNG, or WebP image.")
+            error.status = 400
+            cb(error)
         }
     }
 })
@@ -116,77 +124,7 @@ const bars = [
 ]
 
 app.get("/api/bars", (req, res) =>{
-    res.json(bars);
-})
-
-const activities = [
-    {
-        _id: 1,
-        name: "Riverbanks Zoo & Gardens",
-        image: "/images/activity1.jpg",
-        description: "See thousands of animals, explore botanical gardens, and enjoy family-friendly exhibits near downtown Columbia.",
-        link: "https://www.riverbanks.org/"
-    },
-    {
-        _id: 2,
-        name: "South Carolina State Museum",
-        image: "/images/activity2.jpg",
-        description: "Explore South Carolina’s art, history, natural history, and science across four floors of exhibits.",
-        link: "https://scmuseum.org/"
-    },
-    {
-        _id: 3,
-        name: "Congaree National Park",
-        image: "/images/activity4.jpg",
-        description: "Hike through old-growth forest, walk the boardwalk, or paddle through one of South Carolina’s most beautiful natural areas.",
-        link: "https://www.nps.gov/cong/index.htm"
-    },
-    {
-        _id: 4,
-        name: "Columbia Museum of Art",
-        image: "/images/activity3.jpg",
-        description: "View international art, rotating exhibitions, and creative programs in the heart of downtown.",
-        link: "https://www.columbiamuseum.org/"
-    },
-    {
-        _id: 5,
-        name: "Soda City Market",
-        image: "/images/activity5.jpeg",
-        description: "Spend a Saturday morning browsing local food, art, crafts, and produce on Main Street.",
-        link: "https://sodacitysc.com/"
-    },
-    {
-        _id: 6,
-        name: "Riverfront Park",
-        image: "/images/activity6.jpg",
-        description: "Walk, run, or bike beside the Columbia Canal and Congaree River while enjoying river views and local history.",
-        link: "https://parksandrec.columbiasc.gov/riverfront-parks/"
-    },
-    {
-        _id: 7,
-        name: "EdVenture Children’s Museum",
-        image: "/images/activity7.jpg",
-        description: "Kids can learn through hands-on exhibits, imaginative play, and interactive science activities.",
-        link: "https://edventure.org/"
-    },
-    {
-        _id: 8,
-        name: "Historic Columbia",
-        image: "/images/activity8.webp",
-        description: "Take a guided tour of preserved homes and gardens to learn about Columbia’s past.",
-        link: "https://www.historiccolumbia.org/"
-    },
-    {
-        _id: 9,
-        name: "Columbia Fireflies Baseball",
-        image: "/images/activity9.webp",
-        description: "Catch a fun minor-league baseball game at Segra Park during the season.",
-        link: "https://www.mlb.com/milb/columbia"
-    }
-]
-
-app.get("/api/activities", (req, res) =>{
-    res.json(activities)
+    res.json(bars)
 })
 
 const validateActivity = (activity) =>{
@@ -195,25 +133,58 @@ const validateActivity = (activity) =>{
         description: Joi.string().trim().min(10).max(1000).required(),
         link: Joi.string().trim().uri({
             scheme: ["http", "https"]
-        }).max(2050).required()
+        }).max(2048).required()
     }).required()
 
     return schema.validate(activity)
 }
 
-let nextActivityId = activities.length + 1
+// MongoDB IDs are 24-character hexadecimal strings.
+const validateActivityId = (req, res, next) =>{
+    const schema = Joi.string().hex().length(24).required()
+    const result = schema.validate(req.params.id)
 
-app.post("/api/activities", upload.single("img"), (req, res) =>{
-
-    const result = validateActivity(req.body)
     if(result.error){
-        if(req.file){
-            fs.unlink(req.file.path, (err) =>{
-                if(err){
-                    console.error("Could not remove unused image:", err)
-                }
-            })
+        res.status(400).json({
+            message: "Please provide a valid activity ID."
+        })
+        return
+    }
+
+    next()
+}
+
+const removeUnusedImage = async (file) =>{
+    if(file){
+        try {
+            await fs.promises.unlink(file.path)
+        } catch(error) {
+            if(error.code !== "ENOENT"){
+                console.error("Could not remove unused image:", error.message)
+            }
         }
+    }
+}
+
+app.get("/api/activities", async (req, res) =>{
+    try {
+        const activities = await Activity.find().sort({_id: 1})
+        res.status(200).json(activities)
+    } catch(error) {
+        console.error("Could not load activities:", error.message)
+
+        res.status(500).json({
+            message: "Activities could not be loaded. Please try again."
+        })
+    }
+})
+
+app.post("/api/activities", upload.single("img"), async (req, res) =>{
+    const result = validateActivity(req.body)
+
+    if(result.error){
+        await removeUnusedImage(req.file)
+
         res.status(400).json({
             message: result.error.details[0].message
         })
@@ -227,17 +198,97 @@ app.post("/api/activities", upload.single("img"), (req, res) =>{
         return
     }
 
-    const activity = {
-        _id: nextActivityId,
+    try {
+        const activity = await Activity.create({
+            name: result.value.name,
+            description: result.value.description,
+            link: result.value.link,
+            image: "/images/" + req.file.filename
+        })
+
+        res.status(201).json(activity)
+    } catch(error) {
+        await removeUnusedImage(req.file)
+        console.error("Could not add activity:", error.message)
+
+        res.status(500).json({
+            message: "The activity could not be added. Please try again."
+        })
+    }
+})
+
+app.put("/api/activities/:id", validateActivityId, upload.single("img"), async (req, res) =>{
+    const result = validateActivity(req.body)
+
+    if(result.error){
+        await removeUnusedImage(req.file)
+
+        res.status(400).json({
+            message: result.error.details[0].message
+        })
+        return
+    }
+
+    const changes = {
         name: result.value.name,
         description: result.value.description,
-        link: result.value.link,
-        image: "/images/" + req.file.filename
+        link: result.value.link
     }
-    nextActivityId = nextActivityId + 1
-    activities.push(activity)
 
-    res.status(201).json(activity)
+    // Keep the existing picture unless a replacement was uploaded.
+    if(req.file){
+        changes.image = "/images/" + req.file.filename
+    }
+
+    try {
+        const activity = await Activity.findByIdAndUpdate(
+            req.params.id,
+            {$set: changes},
+            {returnDocument: "after", runValidators: true}
+        )
+
+        if(!activity){
+            await removeUnusedImage(req.file)
+
+            res.status(404).json({
+                message: "Activity not found."
+            })
+            return
+        }
+
+        res.status(200).json(activity)
+    } catch(error) {
+        await removeUnusedImage(req.file)
+        console.error("Could not update activity:", error.message)
+
+        res.status(500).json({
+            message: "The activity could not be updated. Please try again."
+        })
+    }
+})
+
+app.delete("/api/activities/:id", validateActivityId, async (req, res) =>{
+    try {
+        const activity = await Activity.findByIdAndDelete(req.params.id)
+
+        if(!activity){
+            res.status(404).json({
+                message: "Activity not found."
+            })
+            return
+        }
+
+        res.status(200).json({
+            message: "Activity deleted successfully.",
+            _id: activity._id
+        })
+    } catch(error) {
+        console.error("Could not delete activity:", error.message)
+
+        res.status(500).json({
+            message: "The activity could not be deleted. Please try again."
+        })
+    }
 })
 
 app.use((err, req, res, next) =>{
@@ -248,13 +299,42 @@ app.use((err, req, res, next) =>{
         return
     }
 
-    res.status(400).json({
-        message: err.message
+    if(err instanceof multer.MulterError || err.status === 400){
+        res.status(400).json({
+            message: err.message
+        })
+        return
+    }
+
+    console.error("Server error:", err.message)
+
+    res.status(500).json({
+        message: "A server error occurred. Please try again."
     })
 })
 
-const port = process.env.PORT || 3001;
+const startServer = async () =>{
+    await connectDatabase()
 
-app.listen(port, "0.0.0.0", () =>{
-    console.log("Server running on port " + port);
-})
+    const port = process.env.PORT || 3001
+
+    const server = app.listen(port, "0.0.0.0", () =>{
+        console.log("Server running on port " + port)
+    })
+
+    server.on("error", (error) =>{
+        console.error("Could not start server:", error.message)
+        process.exitCode = 1
+        require("mongoose").disconnect()
+    })
+}
+
+if(require.main === module){
+    startServer().catch((error) =>{
+        console.error("Could not connect to MongoDB:", error.message)
+        process.exitCode = 1
+        require("mongoose").disconnect()
+    })
+}
+
+module.exports = app

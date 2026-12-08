@@ -1,0 +1,56 @@
+[
+    {
+        "name": "Riverbanks Zoo & Gardens",
+        "image": "/images/activity1.jpg",
+        "description": "See thousands of animals, explore botanical gardens, and enjoy family-friendly exhibits near downtown Columbia.",
+        "link": "https://www.riverbanks.org/"
+    },
+    {
+        "name": "South Carolina State Museum",
+        "image": "/images/activity2.jpg",
+        "description": "Explore South Carolina’s art, history, natural history, and science across four floors of exhibits.",
+        "link": "https://scmuseum.org/"
+    },
+    {
+        "name": "Congaree National Park",
+        "image": "/images/activity4.jpg",
+        "description": "Hike through old-growth forest, walk the boardwalk, or paddle through one of South Carolina’s most beautiful natural areas.",
+        "link": "https://www.nps.gov/cong/index.htm"
+    },
+    {
+        "name": "Columbia Museum of Art",
+        "image": "/images/activity3.jpg",
+        "description": "View international art, rotating exhibitions, and creative programs in the heart of downtown.",
+        "link": "https://www.columbiamuseum.org/"
+    },
+    {
+        "name": "Soda City Market",
+        "image": "/images/activity5.jpeg",
+        "description": "Spend a Saturday morning browsing local food, art, crafts, and produce on Main Street.",
+        "link": "https://sodacitysc.com/"
+    },
+    {
+        "name": "Riverfront Park",
+        "image": "/images/activity6.jpg",
+        "description": "Walk, run, or bike beside the Columbia Canal and Congaree River while enjoying river views and local history.",
+        "link": "https://parksandrec.columbiasc.gov/riverfront-parks/"
+    },
+    {
+        "name": "EdVenture Children’s Museum",
+        "image": "/images/activity7.jpg",
+        "description": "Kids can learn through hands-on exhibits, imaginative play, and interactive science activities.",
+        "link": "https://edventure.org/"
+    },
+    {
+        "name": "Historic Columbia",
+        "image": "/images/activity8.webp",
+        "description": "Take a guided tour of preserved homes and gardens to learn about Columbia’s past.",
+        "link": "https://www.historiccolumbia.org/"
+    },
+    {
+        "name": "Columbia Fireflies Baseball",
+        "image": "/images/activity9.webp",
+        "description": "Catch a fun minor-league baseball game at Segra Park during the season.",
+        "link": "https://www.mlb.com/milb/columbia"
+    }
+]

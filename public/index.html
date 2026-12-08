@@ -37,9 +37,20 @@
                 <h3>Suggest an Activity</h3>
                 <p class="endpoint">POST /api/activities</p>
                 <p>
-                    Submit an activity name, description, website link,
+                    You can submit an activity name, description, website link,
                     and image using the form on the React Activities page.
                 </p>
+                <h3>Edit an Activity</h3>
+                <p class="endpoint">PUT /api/activities/:id</p>
+                <p>
+                    You can update an activity's name, description, and website.
+                    A replacement image is optional.
+                </p>
+
+                <h3>Delete an Activity</h3>
+                <p class="endpoint">DELETE /api/activities/:id</p>
+                <p>Remove an activity using its ID.</p>
+
             </section>
         </main>
 
